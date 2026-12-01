@@ -204,9 +204,14 @@ impl BabyJubJubPoint {
     /// # Arguments
     /// * `bits` - Scalar in bit representation (little-endian)
     ///
-    /// For Variable-base: use double-and-add (~N doubles, ~N/2 adds).
+    /// For Variable-base: use double-and-add (N doubles, N adds).
     /// Window-w needs a per-point table (2^w) and a select each window
     /// so windowing is reserved for fixed-base (generator) where the table is precomputed.
+    ///
+    /// The add is computed unconditionally and selected arithmetically, so no
+    /// unconstrained call is predicated on a scalar bit. A predicated call makes
+    /// the ACVM skip the Brillig VM when the bit is 0, which enables cache side
+    /// channel attacks during witness generation.
     pub fn scalar_mul_bits<let N: u32>(self, bits: [bool; N]) -> Self {
         assert(self.is_on_curve(), "Point must be on curve");
 
@@ -215,9 +220,12 @@ impl BabyJubJubPoint {
         for i in 0..N {
             result = result.double();
 
-            if bits[N - 1 - i] {
-                result = result.add(self);
-            }
+            let added = result.add(self);
+            let b = bits[N - 1 - i];
+            result = BabyJubJubPoint {
+                x: field::cmux(b, added.x, result.x),
+                y: field::cmux(b, added.y, result.y),
+            };
         }
 
         result
