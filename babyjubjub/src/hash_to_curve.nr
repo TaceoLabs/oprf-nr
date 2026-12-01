@@ -2,7 +2,7 @@
 // Implements the Elligator2 method from RFC 9380
 // https://www.rfc-editor.org/rfc/rfc9380.html
 
-use super::{BabyJubJubPoint, BabyJubJubPointInSubgroup, field::{legendre, NON_RESIDUE, sqrt}};
+use super::{BabyJubJubPoint, BabyJubJubPointInSubgroup, field::{legendre, NON_RESIDUE, pow, sqrt}};
 use poseidon2::bn254::permutation;
 
 global Z: Field = NON_RESIDUE;
@@ -20,11 +20,8 @@ fn is_zero(x: Field) -> bool {
 }
 
 unconstrained fn inverse_or_zero_unconstrained(x: Field) -> Field {
-    if x == 0 {
-        0
-    } else {
-        1 / x
-    }
+    // x^(Q-2): branch-free, and 0 for x == 0
+    pow(x, 0 - 2)
 }
 
 fn inverse_or_zero(x: Field) -> Field {
