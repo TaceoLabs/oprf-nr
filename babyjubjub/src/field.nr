@@ -1,5 +1,12 @@
-// Unconstrained helpers for the BN254 scalar field Fq (the BabyJubJub base field), shared by the
-// hash-to-curve and Tate subgroup check hints.
+// Helpers for the BN254 scalar field Fq (the BabyJubJub base field), shared by the
+// hash-to-curve and Tate subgroup check hints, plus an arithmetic conditional mux (`cmux`).
+
+/// Returns `if_true` if `cond`, else `if_false`, computed as `if_false + cond * (if_true - if_false)`.
+/// Unlike `if cond { .. } else { .. }`, this never predicates a call on `cond`, so an unconstrained
+/// call in the branches cannot be skipped by the ACVM (cache side channel on secret conditions).
+pub(crate) fn cmux(cond: bool, if_true: Field, if_false: Field) -> Field {
+    if_false + (cond as Field) * (if_true - if_false)
+}
 
 /// 5 is the smallest quadratic non-residue in Fq.
 pub(crate) global NON_RESIDUE: Field = 5;

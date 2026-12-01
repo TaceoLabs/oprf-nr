@@ -1,3 +1,4 @@
+use super::field;
 use super::montgomery::MontgomeryPoint;
 
 /// Returns [1G, 2G, 3G, 4G, 5G, 6G, 7G, 8G] in Montgomery form
@@ -70,9 +71,9 @@ pub(crate) fn generate_window_table(base: MontgomeryPoint) -> [MontgomeryPoint; 
 }
 
 pub(crate) fn select_from_window(bits: [bool; 3], table: [MontgomeryPoint; 8]) -> MontgomeryPoint {
-    let b0 = bits[0] as Field;
-    let b1 = bits[1] as Field;
-    let b2 = bits[2] as Field;
+    let b0 = bits[0];
+    let b1 = bits[1];
+    let b2 = bits[2];
 
     let lower_half = mux_point(b2, table[4], table[0]);
     let upper_half = mux_point(b2, table[5], table[1]);
@@ -86,13 +87,13 @@ pub(crate) fn select_from_window(bits: [bool; 3], table: [MontgomeryPoint; 8]) -
 }
 
 fn mux_point(
-    selector: Field,
+    selector: bool,
     point_a: MontgomeryPoint,
     point_b: MontgomeryPoint,
 ) -> MontgomeryPoint {
     MontgomeryPoint {
-        u: selector * point_a.u + (1 - selector) * point_b.u,
-        v: selector * point_a.v + (1 - selector) * point_b.v,
+        u: field::cmux(selector, point_a.u, point_b.u),
+        v: field::cmux(selector, point_a.v, point_b.v),
     }
 }
 
