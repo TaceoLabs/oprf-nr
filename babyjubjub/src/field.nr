@@ -33,11 +33,7 @@ pub(crate) unconstrained fn pow(base: Field, exponent: Field) -> Field {
 
 /// Legendre symbol of x as a field element in {-1, 0, 1}.
 pub(crate) unconstrained fn legendre(x: Field) -> Field {
-    if x == 0 {
-        0
-    } else {
-        pow(x, (0 - 1) / 2)
-    }
+    pow(x, (0 - 1) / 2)
 }
 
 /// Tonelli-Shanks square root (constant-shape variant of RFC 9380, appendix I.4). Returns a square
@@ -55,11 +51,12 @@ pub(crate) unconstrained fn sqrt(x: Field) -> Field {
             b *= b;
         }
 
-        z *= if b == 1 { 1 } else { c };
+        let done = b == 1;
+        z *= cmux(done, 1, c);
 
         c *= c;
 
-        t *= if b == 1 { 1 } else { c };
+        t *= cmux(done, 1, c);
 
         b = t;
     }
