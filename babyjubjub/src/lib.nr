@@ -186,14 +186,9 @@ impl BabyJubJubPoint {
     }
 
     pub fn scalar_mul(self, scalar: BabyJubJubScalarFieldElement) -> Self {
-        // Early termination for zero scalar
-        if scalar.value() == 0 {
-            BabyJubJubPoint::identity()
-        } else {
-            // Decompose scalar into 251 bits (BabyJubJub scalar field size)
-            let bits: [bool; 251] = scalar.to_le_bits();
-            self.scalar_mul_bits(bits)
-        }
+        // Decompose scalar into 251 bits (BabyJubJub scalar field size)
+        let bits: [bool; 251] = scalar.to_le_bits();
+        self.scalar_mul_bits(bits)
     }
 
     /// Scalar multiplication with bit array (little-endian)
@@ -232,15 +227,9 @@ impl BabyJubJubPoint {
     }
     /// Base field scalar multiplication
     pub fn scalar_mul_base_field(self, scalar_fq: Field) -> Self {
-        // Early termination for zero scalar
-        if scalar_fq == 0 {
-            BabyJubJubPoint::identity()
-        } else {
-            // Decompose to 254 bits
-            let bits: [bool; 254] = scalar_fq.to_le_bits();
-
-            self.scalar_mul_bits(bits)
-        }
+        // Decompose to 254 bits
+        let bits: [bool; 254] = scalar_fq.to_le_bits();
+        self.scalar_mul_bits(bits)
     }
 
     // Precondition: This method expects that the point is on-curve.
