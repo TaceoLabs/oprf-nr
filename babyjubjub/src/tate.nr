@@ -173,6 +173,7 @@ fn test_tate_subgroup_vectors() {
     for v in vectors {
         let p = BabyJubJubPoint::new(v.0, v.1);
         assert_eq(p.check_sub_group_tate(), v.2);
-        assert_eq(p.check_sub_group(), v.2);
+        // Reference: r * P is the identity iff P is in the subgroup.
+        assert_eq(p.scalar_mul_base_field(super::BABYJUBJUB_Fr).is_identity(), v.2);
     }
 }
