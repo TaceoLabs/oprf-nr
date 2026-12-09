@@ -1,6 +1,6 @@
 name = "oprf-nr-proof"
 version = "0.1.0"
-defaultTargets = ["BabyJubJubNoirTateProof"]
+defaultTargets = ["BabyJubJubNoirTateProof", "BabyJubJubNoirBitDecompositionProof"]
 
 # The Solidity development this proof extends: `BabyJubJubProof` and
 # `BabyJubJubTateProof`.
@@ -12,4 +12,9 @@ subDir = "docs"
 
 [[lean_lib]]
 name = "BabyJubJubNoirTateProof"
+srcDir = "lean"
+
+# Self-contained: does not import the Solidity development.
+[[lean_lib]]
+name = "BabyJubJubNoirBitDecompositionProof"
 srcDir = "lean"

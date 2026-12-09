@@ -1,4 +1,21 @@
-# Lean proof
+# Lean proofs
+
+Two Lean 4 proofs about the Noir circuits:
+
+- `BabyJubJubNoirTateProof.lean`: the hint-based Tate subgroup check;
+- `BabyJubJubNoirBitDecompositionProof.lean`: the 254-bit decomposition
+  `to_le_bits_254`.
+
+Run both with:
+
+```sh
+lake build
+```
+
+from the `docs` directory. The first build fetches the pinned Solidity proof,
+which only the Tate proof imports.
+
+## Tate subgroup check
 
 `BabyJubJubNoirTateProof.lean` is a Lean 4 proof for the witness-based reduced
 8-Tate subgroup check `BabyJubJubPoint::check_sub_group_tate` in
@@ -38,15 +55,7 @@ and the circuit returns `y == 1 || (m != 0 && k == 0)`. This file proves:
   the full-order generator (`k = 7`, result `false`), and the `r = 0` hint at a
   torsion point with zero Miller value is rejected.
 
-Run it with:
-
-```sh
-lake build
-```
-
-from the `docs` directory. The first build fetches the pinned Solidity proof.
-
-## Assumptions
+### Assumptions
 
 The statements are theorems about every hint that satisfies the circuit
 constraint, so the unconstrained Noir code (`tate_final_exp_hint`, `pow`,
@@ -71,3 +80,49 @@ Not covered:
 - the compilation of Noir to constraints. The proof is about the arithmetic as
   written in `tate.nr`, with `Field` operations modeled as arithmetic modulo
   `Q` on canonical representatives.
+
+## 254-bit decomposition
+
+`BabyJubJubNoirBitDecompositionProof.lean` is a proof for `to_le_bits_254` in
+`babyjubjub/src/field.nr`, which `BabyJubJubPoint::scalar_mul_base_field` uses
+to decompose a base-field scalar.
+
+`Field::to_le_bits` of the Noir standard library compares the 254 bits against
+the modulus bit by bit. `to_le_bits_254` takes the bits and a `borrow` bit as
+an unconstrained hint and checks them with one recomposition and two 128-bit
+range checks against the halves of `Q - 1`. This file proves:
+
+- the hard-coded limbs are the exact split of `Q - 1` at bit 128, and the
+  `static_assert` of the Noir code holds;
+- the two field loops never wrap, so `lo` and `hi` are the integer values of
+  the low 128 and high 126 bits (`limbLoop_eq`);
+- `noirAssertCanonical_iff`: the constraints accept `(x, bits, borrow)` exactly
+  when the bits recompose to `x` over the integers and `borrow` is the
+  comparison `lo > MODULUS_M1_LO`;
+- soundness (`accepted_bits_are_canonical`): every accepted hint carries the
+  bits `x.testBit i`, the ones `x.to_le_bits()` returns. The bits of `x + Q`
+  satisfy the recomposition constraint but are rejected for either `borrow`
+  (`non_canonical_bits_rejected`);
+- completeness (`honest_hint_accepted`): the hint computed by `le_bits_hint`
+  is accepted for every field element;
+- the prover has no freedom (`accepted_hint_unique`): bits and `borrow` are
+  determined by `x`;
+- the boundary cases of the Noir tests: the bits of `Q` are rejected, `Q - 1`
+  is accepted, and the borrow flips between `MODULUS_M1_LO` and
+  `MODULUS_M1_LO + 1`.
+
+The file imports nothing and needs neither `FermatLittle` nor the pairing
+model: the statements are about integers below `2^254`. It uses `decide`
+rather than `native_decide`, so the theorems depend only on Lean's three
+standard axioms.
+
+Not covered:
+
+- that the hinted bits and `borrow` are booleans. They are modeled as `Bool`,
+  which relies on the Noir compiler range-constraining the values an
+  unconstrained function returns to their type, as `check_sub_group_tate` does
+  for its coset bits;
+- the unconstrained `le_bits_hint` itself. Completeness is stated for the hint
+  it is meant to compute, soundness for every hint;
+- the compilation of Noir to constraints, as above. `assert_max_bit_size::<128>`
+  is modeled as the comparison `< 2^128` on canonical representatives.
