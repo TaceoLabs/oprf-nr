@@ -1,0 +1,13 @@
+name = "oprf-nr-ladder-proof"
+version = "0.1.0"
+defaultTargets = ["BabyJubJubNoirLadderProof"]
+
+# Mathlib supplies the group law on the Montgomery curve (a Weierstrass curve
+# with a2 = 168698, a4 = 1) that the ladder is proven against.
+[[require]]
+name = "mathlib"
+git = "https://github.com/leanprover-community/mathlib4"
+rev = "v4.32.0"
+
+[[lean_lib]]
+name = "BabyJubJubNoirLadderProof"
