@@ -8,6 +8,27 @@ pub(crate) fn cmux(cond: bool, if_true: Field, if_false: Field) -> Field {
     if_false + (cond as Field) * (if_true - if_false)
 }
 
+/// The canonical 254 little-endian bits of `x`, like `x.to_le_bits()` but cheaper.
+///
+/// `Field::to_le_bits` compares all 254 bits against the modulus bit by bit. Here
+/// `bn254::decompose` returns the two 128-bit limbs of `x` and checks hi:lo < p with range checks,
+/// and the limbs are then decomposed separately. Below 254 bits `to_le_bits` only constrains
+/// booleanity and recomposition, and a limb cannot wrap around the modulus.
+pub(crate) fn to_le_bits_254(x: Field) -> [bool; 254] {
+    let (lo, hi) = std::field::bn254::decompose(x);
+    let lo_bits: [bool; 128] = lo.to_le_bits();
+    // hi < 2^126 because p < 2^254.
+    let hi_bits: [bool; 126] = hi.to_le_bits();
+    let mut bits = [false; 254];
+    for i in 0..128 {
+        bits[i] = lo_bits[i];
+    }
+    for i in 0..126 {
+        bits[128 + i] = hi_bits[i];
+    }
+    bits
+}
+
 /// 5 is the smallest quadratic non-residue in Fq.
 pub(crate) global NON_RESIDUE: Field = 5;
 // Q - 1 = 2^TWO_ADICITY * T_ODD with T_ODD odd.
@@ -88,4 +109,36 @@ fn test_legendre() {
     assert_eq(zero, 0);
     assert_eq(square, 1);
     assert_eq(non_square, -1);
+}
+
+#[test]
+fn test_to_le_bits_254_matches_to_le_bits() {
+    // p = P_HI * 2^128 + P_LO
+    let p_lo = 53438638232309528389504892708671455233;
+    let p_hi = 64323764613183177041862057485226039389;
+    let two_pow_128 = 0x100000000000000000000000000000000;
+    let xs = [
+        0,
+        1,
+        -1,
+        -2,
+        p_lo - 1,
+        p_lo,
+        two_pow_128 - 1,
+        two_pow_128,
+        p_hi * two_pow_128 - 1,
+        p_hi * two_pow_128,
+        (p_hi - 1) * two_pow_128 + p_lo,
+        12345678901234567890123456789012345678901234567890,
+    ];
+    for x in xs {
+        let expected: [bool; 254] = x.to_le_bits();
+        assert_eq(to_le_bits_254(x), expected);
+    }
+}
+
+#[test]
+fn test_to_le_bits_254_fuzz(x: Field) {
+    let expected: [bool; 254] = x.to_le_bits();
+    assert_eq(to_le_bits_254(x), expected);
 }
