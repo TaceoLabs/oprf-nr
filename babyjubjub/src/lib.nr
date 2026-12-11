@@ -227,8 +227,7 @@ impl BabyJubJubPoint {
     }
     /// Base field scalar multiplication
     pub fn scalar_mul_base_field(self, scalar_fq: Field) -> Self {
-        // Decompose to 254 bits
-        let bits: [bool; 254] = scalar_fq.to_le_bits();
+        let bits = field::to_le_bits_254(scalar_fq);
         self.scalar_mul_bits(bits)
     }
 
