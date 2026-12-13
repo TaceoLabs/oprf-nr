@@ -47,8 +47,7 @@ abbrev CurveGroup : Type := MontGroup montA
 abbrev Corresponds (e : EPoint Fq) (X : CurveGroup) : Prop :=
   EdRep montA e X
 
-/-- The constraints of `mul_in_subgroup(p, bits)` on BabyJubJub, except the on-curve and
-subgroup checks on `base`.  `b₀` is `bits[0]`; the witness `w` holds the remaining bits and the
+/-- The constraints of `mul_in_subgroup(p, bits)` on BabyJubJub.  `b₀` is `bits[0]`; the witness `w` holds the remaining bits and the
 hints of the ladder and of the final subtraction. -/
 abbrev BabyJubJubMulConstraints (p : EPoint Fq) (b₀ : Bool) (w : Witness Fq) : Prop :=
   MulConstraints montA offsetM offsetE generatorE p b₀ w

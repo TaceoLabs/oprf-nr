@@ -57,8 +57,10 @@ pub fn generate_output(query: Field, oprf_response: BabyJubJubPoint, ds_out: Fie
     state[1]
 }
 
-/// Recomputes oprf_response_blinded from oprf_response and beta, and verifies that the response is in the prime order subgroup.
-/// This ensures that the response is valid and prevents malleability attacks. Returns the unblinded response as a point in the prime order subgroup if verification succeeds.
+/// Recomputes oprf_response_blinded from oprf_response and beta, and checks that the response is in the prime order subgroup.
+/// The subgroup check prevents malleability attacks. Returns the recomputed oprf_response_blinded as a point in the prime order subgroup.
+///
+/// Precondition: oprf_response must be on the curve. This function does not check that. Build the response with `BabyJubJubPoint::new`.
 pub fn verify_unblinding_of_response(
     oprf_response: BabyJubJubPoint,
     beta_bits: [bool; 251],

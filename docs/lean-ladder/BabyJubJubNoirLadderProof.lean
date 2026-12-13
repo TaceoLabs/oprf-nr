@@ -26,8 +26,9 @@ Assumptions:
 
 * `Q` is prime (`[Fact (Nat.Prime Q)]`).
 * `mul_in_subgroup` requires its input to be on the curve and in the subgroup.  It does not
-  assert this: the constructors of `BabyJubJubPointInSubgroup` do (`is_on_curve`,
-  `check_sub_group`).  These two checks are not part of the modeled constraints; they appear as
+  assert this.  `BabyJubJubPoint::new` asserts `is_on_curve`, and the constructors of
+  `BabyJubJubPointInSubgroup` assert `check_sub_group`.  These two checks are not part of the
+  modeled constraints; they appear as
   the hypotheses `Corresponds p P` and `R • P = 0`.  Their own hints (the Tate check) are
   outside `w`.
 * Uniqueness and completeness assume that the generator is in the subgroup (`hgen`), because
@@ -70,9 +71,9 @@ theorem babyjubjub_mul_in_subgroup_complete
 /-! ## The specification is meaningful
 
 `Corresponds` is a bijection between the points of the Edwards curve, as `lib.nr` defines it, and
-the group.  So the on-curve check of `mul_in_subgroup` gives a `P` with `Corresponds p P` (the
-check is on `base`, which is `p` unless `p` is the identity), and the conclusion of the
-soundness theorem determines the returned point. -/
+the group.  So for an input `p` on the curve, which is a precondition of `mul_in_subgroup`, there
+is a `P` with `Corresponds p P`, and the conclusion of the soundness theorem determines the
+returned point. -/
 
 /-- `EdOnCurve montA` is `BabyJubJubPoint::is_on_curve` with the constants of `lib.nr`. -/
 theorem edOnCurve_iff (e : EPoint Fq) :

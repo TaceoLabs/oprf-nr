@@ -72,17 +72,17 @@ global OFFSET_V: Field =
 /// `bits * p` (little-endian bits) for `p` in the prime-order subgroup.
 ///
 /// # Precondition
-/// `p` must be on the curve and in the prime-order subgroup. This is not checked here: the
-/// `BabyJubJubPointInSubgroup` type guarantees it. The ladder is unsound otherwise: the accumulator
-/// can meet the doubled point, the add slope becomes unconstrained and the prover picks the result.
+/// `p` must be on the curve and in the prime-order subgroup. This function does not check that.
+/// The `BabyJubJubPointInSubgroup` type guarantees it. For other points the ladder can be unsound.
 ///
 /// Signed-digit double-and-add in Montgomery form. With `k = sum b_i 2^i` and `e_i = 2 b_i - 1`,
 /// `k = (b_0 - 1) + sum_{i>=1} e_i 2^(i-1) + 2^(N-1)`, so every step adds `+-2^(i-1) p` and no
 /// step needs a select. The accumulator starts at `T + (b_0 - 1) p` for the offset T and stays in
-/// the coset T + <p>, while the doubled points stay in <p>: the two inputs of an addition never
-/// share a u coordinate and every slope is unique. Doublings never see order-2 points. T has order
-/// 8r, so the coset holds no order-2 point and the final `acc.v` is nonzero; `d` is a non-square,
-/// so `acc.u != -1`. All slopes come from one unconstrained call, not predicated on any bit.
+/// the coset T + <p>, while the doubled points stay in <p>. The two inputs of an addition therefore
+/// never share a u coordinate, and every slope is unique. Doublings never see order-2 points. T has
+/// order 8r, so the coset holds no order-2 point and the final `acc.v` is nonzero. `d` is a
+/// non-square, so `acc.u != -1`. All slopes come from one unconstrained call, which is not
+/// predicated on any bit.
 pub(crate) fn mul_in_subgroup<let N: u32>(p: BabyJubJubPoint, bits: [bool; N]) -> BabyJubJubPoint {
     std::static_assert(N >= 2, "mul_in_subgroup needs at least two bits");
     // The identity has no Montgomery image: run the ladder on the generator and select after.

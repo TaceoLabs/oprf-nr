@@ -7,13 +7,14 @@ scalar multiplication behind `BabyJubJubPointInSubgroup::scalar_mul`, `scalar_mu
 Unlike the Tate proof in `docs/lean`, this development depends on
 [Mathlib](https://github.com/leanprover-community/mathlib4). BabyJubJub in Montgomery form,
 `v^2 = u^3 + 168698 u^2 + u`, is a Weierstrass curve, and Mathlib proves that the points of a
-Weierstrass curve over a field form an abelian group. That group is the ground truth here, so
-the group law is not an assumption. It is a separate Lake package so that the Tate proof stays
-free of Mathlib.
+Weierstrass curve over a field form an abelian group. The proof uses that group as the
+reference, so the group law is not an assumption. This development is a separate Lake package so
+that the Tate proof stays free of Mathlib.
 
 The algorithm is not the classical two-accumulator Montgomery ladder. It is a signed-digit
-double-and-add, least significant bit first, in affine Montgomery coordinates: one accumulator
-`acc` that starts at an offset point `T` and is never doubled, and a running double `d`.
+double-and-add, least significant bit first, in affine Montgomery coordinates. It keeps one
+accumulator `acc` and a running double `d`. The accumulator starts at an offset point `T`, or at
+`T - P` when the lowest bit is 0, and is never doubled.
 
 ## What is proven
 
@@ -27,15 +28,17 @@ of the little-endian bits:
   forced.
 - **Completeness** (`babyjubjub_mul_in_subgroup_complete`): an accepted witness exists.
 
-The modeled constraints are those of `mul_in_subgroup` after its two initial checks,
-`base.is_on_curve()` and `base.check_sub_group()`, which appear as hypotheses. The hint of the
-Tate check inside `check_sub_group` is therefore not part of the witness, and uniqueness and
-completeness say nothing about it.
+The model contains every constraint of `mul_in_subgroup`. The two preconditions of
+`mul_in_subgroup`, that the input is on the curve and in the subgroup, appear as hypotheses. `BabyJubJubPoint::new` asserts the first with `is_on_curve`, and the constructors of
+`BabyJubJubPointInSubgroup` assert the second with `check_sub_group`.
+The hint of the Tate check inside `check_sub_group` is not part of the witness, so uniqueness and
+completeness say nothing about that hint.
 
 Completeness is an existence statement and does not refer to the Noir `ladder_hints`. The
 witness built in the proof uses the honest slopes (`honestSteps` in `Proof/Ladder.lean`), and
-the proof shows that their denominators are nonzero. That `ladder_hints` computes these same
-slopes, and so never divides by zero, is established by comparing the two by hand.
+the proof shows that their denominators are nonzero. We compared `ladder_hints` with
+`honestSteps` by hand. Lean does not check that `ladder_hints` computes the same slopes and
+never divides by zero.
 
 The statements hold for any number of bits (the Noir code requires at least two), so they cover
 both the 251-bit and the 254-bit entry points, including scalars at and above the group order.
@@ -43,8 +46,8 @@ both the 251-bit and the 254-bit entry points, including scalars at and above th
 ## Layout
 
 The definitions that state the result are separate from the proof. To trust the result, read the
-three `Spec` files and the theorem statements in `BabyJubJubNoirLadderProof.lean`; the `Proof`
-files are checked by Lean.
+three `Spec` files and the theorem statements in `BabyJubJubNoirLadderProof.lean`. Lean checks
+the `Proof` files.
 
 | File | Content |
 | --- | --- |
@@ -69,13 +72,14 @@ subtraction. `acc.u != -1` holds because `d` is a non-residue.
 
 ## Running it
 
+Run these commands from this directory with Lean `v4.32.0` (see `lean-toolchain`):
+
 ```sh
 lake exe cache get   # downloads prebuilt Mathlib, from lakecache.blob.core.windows.net
 lake build
 ```
 
-from this directory, with Lean `v4.32.0` (see `lean-toolchain`). Without the cache, `lake build`
-compiles the needed part of Mathlib from source, which is slow.
+Without the cache, `lake build` compiles the needed part of Mathlib from source, which is slow.
 
 The development contains no `sorry` and no `native_decide`. `#print axioms` on the three main
 theorems lists only `propext`, `Classical.choice` and `Quot.sound`.
@@ -105,10 +109,11 @@ is `Corresponds`, and it is proven to be a bijection between the Edwards curve a
   makes the equivalent assumption `FermatLittle`.
 - The two preconditions of `mul_in_subgroup` appear as hypotheses: `Corresponds p P` (the point
   is on the curve, by `exists_corresponds_of_on_curve`) and `R • P = 0` (the point is in the
-  subgroup). The ladder does not assert them: they are the invariant of the
-  `BabyJubJubPointInSubgroup` type, established by its constructors. That `check_sub_group`
-  establishes the second one is the subject of the Tate proof and is not re-proven here; the
-  two developments use different models and are not linked formally.
+  subgroup). The ladder does not assert them. `BabyJubJubPoint::new` and the constructors of
+  `BabyJubJubPointInSubgroup` establish them. The Tate proof in `docs/lean` relates
+  `check_sub_group` to the order check `[R]P = 0`, under its own assumption `TateEncodingLaws`.
+  This development does not prove that again. The two developments use different models and are
+  not linked formally.
 - Uniqueness and completeness also assume that the generator is in the subgroup (`R • G = 0`
   for the group element `G` of the generator), because the circuit runs the ladder on the
   generator when the input is the identity. This is not proven in Lean. That the generator is
@@ -117,10 +122,12 @@ is `Corresponds`, and it is proven to be a bijection between the Edwards curve a
 ## Not covered
 
 - Equality with the Edwards reference `BabyJubJubPoint::scalar_mul_bits`. The Edwards addition
-  is shown to be the group law only for the final subtraction, not in general (doubling and the
-  exceptional points are missing).
-- The on-curve and subgroup checks in the constructors of `BabyJubJubPointInSubgroup`, that
-  every value of that type reaching the ladder went through them, and the hint of the Tate check.
+  is shown to be the group law only for the final subtraction. Doubling and the exceptional
+  points are missing.
+- The on-curve and subgroup checks in the constructors of `BabyJubJubPointInSubgroup`, and the
+  hint of the Tate check.
+- That every `BabyJubJubPointInSubgroup` value that reaches the ladder went through a
+  constructor.
 - That the unconstrained `ladder_hints` computes the witness whose existence is proven.
 - The decomposition of a scalar into bits (`to_le_bits`), and the callers in `lib.nr` and
   `oprf`.

@@ -2,7 +2,7 @@ use babyjubjub::{BabyJubJubPointInSubgroup, BabyJubJubScalarFieldElement};
 use poseidon2::bn254::permutation;
 
 // Verify a Chaum-Pedersen dlog equality proof that shows that A=x*G and C=x*B share the same discrete log x, given A,B,C and proof e,s.
-// Point A is a public input in our use case (the OPRF public key and therefore we expect it to be checked to be in the prime order subgroup outside of this circuit)
+// Point A is the OPRF public key in our use case. The caller must build all three points with a checked constructor, as `oprf_example` does.
 // For further details we refer to https://link.springer.com/chapter/10.1007/3-540-48071-4_7 and https://github.com/TaceoLabs/oprf-service/blob/main/docs/oprf.pdf
 pub fn verify_dlog_equality(
     e: Field,
