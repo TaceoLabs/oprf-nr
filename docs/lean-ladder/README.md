@@ -2,7 +2,7 @@
 
 A Lean 4 proof of `montgomery::mul_in_subgroup` in `babyjubjub/src/montgomery.nr`, the subgroup
 scalar multiplication behind `BabyJubJubPointInSubgroup::scalar_mul`, `scalar_mul_bits` and
-`scalar_mul_base_field`. It covers the code at commit `6256af0` (PR #24).
+`scalar_mul_base_field`.
 
 Unlike the Tate proof in `docs/lean`, this development depends on
 [Mathlib](https://github.com/leanprover-community/mathlib4). BabyJubJub in Montgomery form,
