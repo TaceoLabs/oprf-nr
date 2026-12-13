@@ -64,8 +64,7 @@ pub fn verify_unblinding_of_response(
     beta_bits: [bool; 251],
 ) -> BabyJubJubPointInSubgroup {
     // We need to check that the response is in the prime order subgroup, otherwise the response may include a small-order component which may get canceled out during unblinding and allow malleability here.
-    // Not checked here: `scalar_mul_bits` asserts the response is on the curve and in the subgroup.
-    let response = BabyJubJubPointInSubgroup::from_point_unchecked(oprf_response);
+    let response = BabyJubJubPointInSubgroup::from_point(oprf_response);
 
     // Compute: oprf_response * beta === oprf_response_blinded
     // A multiple of a subgroup point is in the subgroup.
@@ -108,12 +107,6 @@ fn verified_oprf_kat_test() {
 
 global KAT_BETA: Field =
     2387462819376525223098422965806766751285565755980265072594901385662518965922;
-
-#[test(should_fail_with = "Point is not on the BabyJubJub curve")]
-fn test_unblinding_rejects_off_curve_response() {
-    let bits = BabyJubJubScalarFieldElement::new(KAT_BETA).to_le_bits();
-    let _ = verify_unblinding_of_response(BabyJubJubPoint::new_unchecked(10, 2), bits);
-}
 
 #[test(should_fail_with = "Point is not in the correct subgroup")]
 fn test_unblinding_rejects_order_eight_response() {

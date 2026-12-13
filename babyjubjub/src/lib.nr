@@ -34,8 +34,7 @@ global BABYJUBJUB_Fr: Field =
 /// Represents a point on the BabyJubJub curve.
 ///
 /// It is always checked that the point lies on the curve when created using the `new` method.
-/// For performance reasons, the `new_unchecked` method allows creating a point without this check, but it is the caller's responsibility to ensure that the coordinates satisfy the curve equation.
-/// All internal methods assume that the point is on the curve, so using `new_unchecked` with invalid coordinates can lead to incorrect behavior or failed assertions in methods that rely on the curve properties.
+/// All methods rely on this and do not re-check it. They are unsound for off-curve points: the addition hint is then no longer unique.
 /// Also be careful when using this struct as inputs to `main`, as it is directly constructed from user input and thus must be explicitly validated before use.
 ///
 /// While it ensures that points are on the BabyJubJub curve, it does not automatically ensure that points are in the prime-order subgroup. For operations that require subgroup membership, use the `BabyJubJubPointInSubgroup` wrapper which signals and enforces this constraint.
@@ -55,7 +54,7 @@ impl BabyJubJubPoint {
     /// Creates a new BabyJubJub point from coordinates without checking if it's on the curve.
     ///
     /// Precondition: The caller must ensure that the provided coordinates satisfy the curve equation.
-    pub fn new_unchecked(x: Field, y: Field) -> Self {
+    pub(crate) fn new_unchecked(x: Field, y: Field) -> Self {
         BabyJubJubPoint { x, y }
     }
 
@@ -82,7 +81,7 @@ impl BabyJubJubPoint {
     /// Checks if the point is on the BabyJubJub curve
     ///
     /// Curve equation: a*x^2 + y^2 = 1 + d*x^2*y^2
-    /// This is done automatically in the `new` constructor, but this method can be used to validate points that were created with `new_unchecked` or passed as inputs.
+    /// This is done automatically in the `new` constructor, but this method can be used to validate points that were passed as struct inputs.
     pub fn is_on_curve(self) -> bool {
         let lhs = BABYJUBJUB_A * self.x * self.x + self.y * self.y;
         let rhs = 1 + BABYJUBJUB_D * self.x * self.x * self.y * self.y;
@@ -104,8 +103,6 @@ impl BabyJubJubPoint {
     /// Multiplies the point by the cofactor (8 for BabyJubJub over BN254)
     /// This ensures the resulting point is in the prime-order subgroup.
     pub fn multiply_by_cofactor(self) -> BabyJubJubPointInSubgroup {
-        // 8P is only in the subgroup for an on-curve P, and `add` assumes on-curve inputs.
-        assert(self.is_on_curve(), "Point is not on the BabyJubJub curve");
         BabyJubJubPointInSubgroup { point: self.double().double().double() }
     }
 
@@ -219,8 +216,8 @@ impl BabyJubJubPoint {
     /// # Precondition
     /// The point must be on the curve. This is not checked here, and the result is meaningless
     /// otherwise: off-curve points with `y == 1` pass. A point is known to be on the curve if it was
-    /// built with `BabyJubJubPoint::new`, or if `is_on_curve` was asserted on it. `new_unchecked`
-    /// gives no such guarantee. `BabyJubJubPointInSubgroup::new` and `from_point` do both checks.
+    /// built with `BabyJubJubPoint::new`, or if `is_on_curve` was asserted on it. A struct input
+    /// gives no such guarantee. `BabyJubJubPointInSubgroup::new` does both checks; `from_point` relies on its argument's type.
     ///
     /// # Safety hazard: structs as circuit inputs
     /// Noir fills a struct taken as a `main` parameter (or returned from an unconstrained function)
@@ -248,7 +245,7 @@ impl BabyJubJubPoint {
 
 /// Represents a point on the BabyJubJub curve that is guaranteed to be in the prime-order subgroup.
 /// This wrapper ensures that any point of this type has been validated to lie in the correct subgroup, which is essential for cryptographic operations that rely on subgroup properties.
-/// The guarantee holds only for points built with `new`, `from_point` or the arithmetic below. A value built with the `_unchecked` constructors, or taken directly as a `main` input, skips validation: check it before use. Scalar multiplication re-checks its input and fails on such points.
+/// The guarantee holds only for points built with `new`, `from_point` or the arithmetic below. A value taken directly as a `main` input, or returned from an unconstrained function, skips validation (see `BabyJubJubPoint::check_sub_group`). Scalar multiplication relies on the guarantee and is unsound without it: the prover can then choose the result.
 pub struct BabyJubJubPointInSubgroup {
     point: BabyJubJubPoint,
 }
@@ -261,25 +258,9 @@ impl BabyJubJubPointInSubgroup {
         BabyJubJubPointInSubgroup { point }
     }
     /// Validates and wraps a BabyJubJubPoint, checking that it is in the subgroup.
+    /// The point is on the curve by its type, which the subgroup check relies on.
     pub fn from_point(point: BabyJubJubPoint) -> Self {
-        // The subgroup check is meaningless off the curve: off-curve points with y == 1 pass it.
-        assert(point.is_on_curve(), "Point is not on the BabyJubJub curve");
         assert(point.check_sub_group(), "Point is not in the correct subgroup");
-        BabyJubJubPointInSubgroup { point }
-    }
-
-    /// Validates and wraps a BabyJubJubPoint without checking it is in the subgroup.
-    ///
-    /// Precondition: The caller must ensure that the provided coordinates satisfy the curve equation and subgroup membership.
-    pub fn from_point_unchecked(point: BabyJubJubPoint) -> Self {
-        BabyJubJubPointInSubgroup { point }
-    }
-
-    /// Creates a new BabyJubJub point from coordinates without checking if it's on the curve or in the subgroup.
-    ///
-    /// Precondition: The caller must ensure that the provided coordinates satisfy the curve equation and subgroup membership.
-    pub fn new_unchecked(x: Field, y: Field) -> Self {
-        let point = BabyJubJubPoint::new_unchecked(x, y);
         BabyJubJubPointInSubgroup { point }
     }
 
@@ -346,7 +327,7 @@ impl BabyJubJubPointInSubgroup {
 
     // Scalar multiplication of a point in the subgroup yields a point in the subgroup. Subgroup
     // points use the Montgomery ladder, about half the constraints of the Edwards one. The ladder
-    // re-checks that its input is on the curve and in the subgroup.
+    // does not re-check its input: it relies on the type's subgroup guarantee.
     pub fn scalar_mul(self, scalar: BabyJubJubScalarFieldElement) -> Self {
         self.scalar_mul_bits(scalar.to_le_bits())
     }
@@ -443,11 +424,9 @@ fn test_subgroup_mul_base_field_of_the_generator_boundaries() {
 }
 
 #[test(should_fail_with = "Point is not in the correct subgroup")]
-fn test_subgroup_mul_rejects_order_two_r() {
+fn test_from_point_rejects_order_two_r() {
     let p = BabyJubJubPoint::generator().add(BabyJubJubPoint::new(0, -1));
-    let _ = BabyJubJubPointInSubgroup::new_unchecked(p.x, p.y).scalar_mul(
-        BabyJubJubScalarFieldElement::new(1),
-    );
+    let _ = BabyJubJubPointInSubgroup::from_point(p);
 }
 
 #[test]
@@ -498,35 +477,21 @@ fn test_subgroup_mul_pseudo_random_scalars() {
 }
 
 #[test(should_fail_with = "Point is not in the correct subgroup")]
-fn test_subgroup_mul_rejects_order_two() {
-    let _ = BabyJubJubPointInSubgroup::new_unchecked(0, -1).scalar_mul(
-        BabyJubJubScalarFieldElement::new(1),
-    );
-}
-
-#[test(should_fail_with = "Point is not in the correct subgroup")]
-fn test_subgroup_mul_rejects_full_order_point() {
-    // The EIP-2494 full-order generator, which degenerates the ladder at step 0.
-    let t = BabyJubJubPointInSubgroup::new_unchecked(
+fn test_new_rejects_full_order_point() {
+    // The EIP-2494 full-order generator, which would degenerate the ladder at step 0.
+    let _ = BabyJubJubPointInSubgroup::new(
         995203441582195749578291179787384436505546430278305826713579947235728471134,
         5472060717959818805561601436314318772137091100104008585924551046643952123905,
     );
-    let _ = t.scalar_mul(BabyJubJubScalarFieldElement::new(1));
 }
 
 #[test(should_fail_with = "Point is not on the BabyJubJub curve")]
-fn test_subgroup_mul_rejects_off_curve() {
-    let _ = BabyJubJubPointInSubgroup::new_unchecked(10, 2).scalar_mul(
-        BabyJubJubScalarFieldElement::new(1),
-    );
+fn test_new_rejects_off_curve() {
+    let _ = BabyJubJubPointInSubgroup::new(10, 2);
 }
 
 #[test(should_fail_with = "Point is not on the BabyJubJub curve")]
-fn test_from_point_rejects_off_curve_with_y_one() {
-    let _ = BabyJubJubPointInSubgroup::from_point(BabyJubJubPoint::new_unchecked(1, 1));
-}
-
-#[test(should_fail_with = "Point is not on the BabyJubJub curve")]
-fn test_multiply_by_cofactor_rejects_off_curve() {
-    let _ = BabyJubJubPoint::new_unchecked(10, 2).multiply_by_cofactor();
+fn test_new_rejects_off_curve_with_y_one() {
+    // Off-curve points with y == 1 pass the subgroup check alone.
+    let _ = BabyJubJubPointInSubgroup::new(1, 1);
 }

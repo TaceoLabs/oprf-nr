@@ -103,11 +103,12 @@ is `Corresponds`, and it is proven to be a bijection between the Edwards curve a
 
 - `Q` is prime (`[Fact (Nat.Prime Q)]`). No primality certificate is included. The Tate proof
   makes the equivalent assumption `FermatLittle`.
-- The two checks that `mul_in_subgroup` asserts on its input appear as hypotheses:
-  `Corresponds p P` (the point is on the curve, by `exists_corresponds_of_on_curve`) and `R • P = 0`
-  (the point is in the subgroup). That `check_sub_group` establishes the second one is the
-  subject of the Tate proof and is not re-proven here; the two developments use different
-  models and are not linked formally.
+- The two preconditions of `mul_in_subgroup` appear as hypotheses: `Corresponds p P` (the point
+  is on the curve, by `exists_corresponds_of_on_curve`) and `R • P = 0` (the point is in the
+  subgroup). The ladder does not assert them: they are the invariant of the
+  `BabyJubJubPointInSubgroup` type, established by its constructors. That `check_sub_group`
+  establishes the second one is the subject of the Tate proof and is not re-proven here; the
+  two developments use different models and are not linked formally.
 - Uniqueness and completeness also assume that the generator is in the subgroup (`R • G = 0`
   for the group element `G` of the generator), because the circuit runs the ladder on the
   generator when the input is the identity. This is not proven in Lean. That the generator is
@@ -118,7 +119,8 @@ is `Corresponds`, and it is proven to be a bijection between the Edwards curve a
 - Equality with the Edwards reference `BabyJubJubPoint::scalar_mul_bits`. The Edwards addition
   is shown to be the group law only for the final subtraction, not in general (doubling and the
   exceptional points are missing).
-- The on-curve and subgroup checks on `base`, and the hint of the Tate check.
+- The on-curve and subgroup checks in the constructors of `BabyJubJubPointInSubgroup`, that
+  every value of that type reaching the ladder went through them, and the hint of the Tate check.
 - That the unconstrained `ladder_hints` computes the witness whose existence is proven.
 - The decomposition of a scalar into bits (`to_le_bits`), and the callers in `lib.nr` and
   `oprf`.

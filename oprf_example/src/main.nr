@@ -21,8 +21,9 @@ pub fn main(
     preimage: Field,
     beta: Field,
     // These are the inputs needed for the second part of the OPRF protocol, proving the full flow.
-    // The OPRF public key is a public input, and it must be verified outside the circuit that it is a valid point in the prime order subgroup of the BabyJubJub curve.
-    oprf_pk: pub BabyJubJubPointInSubgroup,
+    // The OPRF public key is a public input. It is taken as coordinates and checked in-circuit: a struct input would skip the on-curve and subgroup checks.
+    oprf_pk_x: pub Field,
+    oprf_pk_y: pub Field,
     dlog_e: Field,
     dlog_s: Field,
     oprf_response_x: Field,
@@ -35,7 +36,8 @@ pub fn main(
     // 1. Generate the query proof point.
     let query = blinded_query(beta, preimage);
 
-    // construct the input point, checking they are on curve
+    // construct the input points: the public key is checked to be in the subgroup, the response to be on the curve
+    let oprf_pk = BabyJubJubPointInSubgroup::new(oprf_pk_x, oprf_pk_y);
     let oprf_response = BabyJubJubPoint::new(oprf_response_x, oprf_response_y);
 
     // 2. Generate the final proof on the client side on the output of the OPRF nodes.
@@ -83,7 +85,8 @@ fn hash_preimage_kat_test() {
         commitment,
         preimage,
         beta,
-        oprf_pk,
+        oprf_pk.x(),
+        oprf_pk.y(),
         dlog_e,
         dlog_s,
         oprf_response.x(),

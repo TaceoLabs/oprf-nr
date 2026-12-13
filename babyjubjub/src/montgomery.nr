@@ -71,10 +71,10 @@ global OFFSET_V: Field =
 
 /// `bits * p` (little-endian bits) for `p` in the prime-order subgroup.
 ///
-/// Asserts that `p` is on the curve and in the prime-order subgroup. The ladder's hints are only
-/// unique for such points: for others the accumulator can meet the doubled point, the add slope
-/// becomes unconstrained and the prover picks the result. The check costs about 25 constraints,
-/// so the `BabyJubJubPointInSubgroup` type is not trusted here.
+/// # Precondition
+/// `p` must be on the curve and in the prime-order subgroup. This is not checked here: the
+/// `BabyJubJubPointInSubgroup` type guarantees it. The ladder is unsound otherwise: the accumulator
+/// can meet the doubled point, the add slope becomes unconstrained and the prover picks the result.
 ///
 /// Signed-digit double-and-add in Montgomery form. With `k = sum b_i 2^i` and `e_i = 2 b_i - 1`,
 /// `k = (b_0 - 1) + sum_{i>=1} e_i 2^(i-1) + 2^(N-1)`, so every step adds `+-2^(i-1) p` and no
@@ -91,8 +91,6 @@ pub(crate) fn mul_in_subgroup<let N: u32>(p: BabyJubJubPoint, bits: [bool; N]) -
         x: cmux(is_identity, super::BABYJUBJUB_GENERATOR_X, p.x),
         y: cmux(is_identity, super::BABYJUBJUB_GENERATOR_Y, p.y),
     };
-    assert(base.is_on_curve(), "Point is not on the BabyJubJub curve");
-    assert(base.check_sub_group(), "Point is not in the correct subgroup");
 
     // Safety: each hint is checked below by the equation that defines it.
     let (u0, v0, add_slopes, dbl_slopes, final_slope, x, y) =
