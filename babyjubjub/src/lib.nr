@@ -33,10 +33,10 @@
 //!
 //! This rule also applies to public inputs.
 //!
-//! You can also call the checks yourself on a `BabyJubJubPoint`. Assert `is_on_curve` first. Then
-//! assert `check_sub_group` if you need a point in the subgroup, because `check_sub_group` is only
-//! meaningful for a point on the curve. `BabyJubJubPointInSubgroup` and
-//! `BabyJubJubScalarFieldElement` have no check methods of their own.
+//! You can also call the checks yourself on a `BabyJubJubPoint` or a `BabyJubJubPointInSubgroup`.
+//! Assert `is_on_curve` first. Then assert `check_sub_group` if you need a point in the subgroup,
+//! because `check_sub_group` is only meaningful for a point on the curve.
+//! `BabyJubJubScalarFieldElement` has no check method of its own.
 //!
 //! Prefer the constructors. `BabyJubJubPointInSubgroup::new` runs both point checks in the correct
 //! order, and you cannot forget one.
@@ -324,6 +324,20 @@ impl BabyJubJubPointInSubgroup {
         !self.is_identity()
     }
 
+    /// Checks if the point is on the BabyJubJub curve.
+    /// The constructors run this check. Use it to validate a value that skipped them.
+    pub fn is_on_curve(self) -> bool {
+        self.point.is_on_curve()
+    }
+
+    /// Returns whether the point is in the prime-order subgroup.
+    /// The constructors run this check. Use it to validate a value that skipped them.
+    ///
+    /// Precondition: the point must be on the curve. See `BabyJubJubPoint::check_sub_group`.
+    pub fn check_sub_group(self) -> bool {
+        self.point.check_sub_group()
+    }
+
     pub fn generator_scalar_mul(scalar: BabyJubJubScalarFieldElement) -> Self {
         // Since we multiply the generator by a scalar, the result will always be in the subgroup.
         Self { point: generator_mul_fix(scalar) }
@@ -523,4 +537,15 @@ fn test_new_rejects_off_curve() {
 fn test_new_rejects_off_curve_with_y_one() {
     // Off-curve points with y == 1 pass the subgroup check alone.
     let _ = BabyJubJubPointInSubgroup::new(1, 1);
+}
+
+#[test]
+fn test_subgroup_point_checks() {
+    let g = BabyJubJubPointInSubgroup::generator();
+    assert(g.is_on_curve() & g.check_sub_group());
+    // Values that skipped the constructors: off the curve, and on the curve with order 2.
+    let off_curve = BabyJubJubPointInSubgroup { point: BabyJubJubPoint::new_unchecked(10, 2) };
+    assert(!off_curve.is_on_curve());
+    let order_two = BabyJubJubPointInSubgroup { point: BabyJubJubPoint::new(0, -1) };
+    assert(order_two.is_on_curve() & !order_two.check_sub_group());
 }
