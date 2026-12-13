@@ -212,10 +212,30 @@ impl BabyJubJubPoint {
         self.scalar_mul_bits(bits)
     }
 
-    // Precondition: This method expects that the point is on-curve.
-    //
-    // Uses the reduced 8-Tate pairing (see `tate.nr`). The result is sound in both directions: the
-    // prover cannot make a subgroup point return false, nor any other point return true.
+    /// Returns whether the point is in the prime-order subgroup.
+    ///
+    /// Uses the reduced 8-Tate pairing check (see `tate.nr`).
+    ///
+    /// # Precondition
+    /// The point must be on the curve. This is not checked here, and the result is meaningless
+    /// otherwise: off-curve points with `y == 1` pass. A point is known to be on the curve if it was
+    /// built with `BabyJubJubPoint::new`, or if `is_on_curve` was asserted on it. `new_unchecked`
+    /// gives no such guarantee. `BabyJubJubPointInSubgroup::new` and `from_point` do both checks.
+    ///
+    /// # Safety hazard: structs as circuit inputs
+    /// Noir fills a struct taken as a `main` parameter (or returned from an unconstrained function)
+    /// directly from the witness, without running any constructor. A `BabyJubJubPoint` or
+    /// `BabyJubJubPointInSubgroup` input is therefore two arbitrary field elements, neither on-curve
+    /// nor in the subgroup. Take the coordinates as `Field` inputs and build the point in-circuit:
+    ///
+    /// ```
+    /// fn main(x: Field, y: Field) {
+    ///     let p = BabyJubJubPoint::new(x, y); // on curve
+    ///     let q = BabyJubJubPointInSubgroup::new(x, y); // on curve and in the subgroup
+    /// }
+    /// ```
+    ///
+    /// A public struct input is acceptable only if the verifier checks it outside the circuit.
     pub fn check_sub_group(self) -> bool {
         self.check_sub_group_tate()
     }
