@@ -336,7 +336,7 @@ impl BabyJubJubPointInSubgroup {
     }
 
     pub fn scalar_mul_base_field(self, scalar_fq: Field) -> Self {
-        let bits: [bool; 254] = scalar_fq.to_le_bits();
+        let bits = field::to_le_bits_254(scalar_fq);
         Self { point: montgomery::mul_in_subgroup(self.point, bits) }
     }
 }
