@@ -368,8 +368,8 @@ theorem noir_tate_check_iff_prime_order_subgroup (fermat : FermatLittle)
   (noir_tate_check_iff_solidity_tate_accepts fermat p laws.on_curve r k0 k1 k2 hint).trans
     (solidity_tate_accepts_iff_prime_order_subgroup p index laws)
 
-/-- The Noir check is equivalent to the canonical `[R]P = 0` order check that
-`check_sub_group` implements. -/
+/-- The Noir check is equivalent to the canonical `[R]P = 0` order check, which
+`check_sub_group` implemented before it switched to the Tate check. -/
 theorem noir_tate_check_iff_canonical_order_check (fermat : FermatLittle)
     (p : Affine) (index : FullGroupPoint) (laws : TateEncodingLaws p index)
     (r : Nat) (k0 k1 k2 : Bool)
