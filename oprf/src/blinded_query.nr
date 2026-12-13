@@ -1,6 +1,6 @@
 use babyjubjub::{BabyJubJubPointInSubgroup, BabyJubJubScalarFieldElement, hash_to_curve::encode};
 
-// Generates the blinded query proof point b_q = encode(client_input) * beta, where beta (the blinding randomness provided by the client) is already given in bits (generated via BabyJubJubPoint::validate_scalar_field_with_bits(beta)).
+// Generates the blinded query proof point b_q = encode(client_input) * beta, where beta is the blinding randomness provided by the client. The function checks that beta is nonzero and below the subgroup order.
 // The client_input is the input known only to the client, which is encoded to a curve point via the encode() function from the BabyJubJub hash_to_curve module.
 // For further details we refer to https://github.com/TaceoLabs/oprf-service/blob/main/docs/oprf.pdf as well as an implementation example in oprf_example/src/main.nr
 pub fn blinded_query(beta: Field, client_input: Field) -> BabyJubJubPointInSubgroup {

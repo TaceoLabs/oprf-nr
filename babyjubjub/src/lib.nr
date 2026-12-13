@@ -1,7 +1,45 @@
-// BabyJubJub Curve Implementation for Noir
-// Based on EIP-2494 and Circom implementation
-// Curve equation: a*x^2 + y^2 = 1 + d*x^2*y^2
-// where a = 168700, d = 168696
+//! BabyJubJub curve implementation for Noir.
+//! Based on EIP-2494 and the Circom implementation.
+//! Curve equation: a*x^2 + y^2 = 1 + d*x^2*y^2, where a = 168700 and d = 168696.
+//!
+//! # Safety hazard: do not take the structs of this library as circuit inputs
+//!
+//! Noir fills a struct parameter of `main` directly from the witness. Noir does not run a
+//! constructor, so no check runs. The same applies to a struct that an unconstrained function
+//! returns, and to a struct that `std::mem::zeroed()` creates.
+//!
+//! A struct that skips its constructor does not have the property that its type promises:
+//!
+//! - A `BabyJubJubPoint` is two arbitrary field elements. The point need not be on the curve.
+//! - A `BabyJubJubPointInSubgroup` is two arbitrary field elements. The point need not be on the
+//!   curve or in the prime-order subgroup.
+//! - A `BabyJubJubScalarFieldElement` is an arbitrary field element. The value need not be below
+//!   the subgroup order.
+//!
+//! The functions of this library rely on these properties, and most functions do not check them
+//! again. For a point that is off the curve, the results are meaningless, and `check_sub_group`
+//! can accept the point. For a point that is outside the subgroup, the scalar multiplication of
+//! `BabyJubJubPointInSubgroup` can be unsound. The prover can then choose the result.
+//!
+//! Take `Field` values as inputs and call the constructors in the circuit:
+//!
+//! ```
+//! fn main(x: pub Field, y: pub Field, k: Field) {
+//! 	let p = BabyJubJubPoint::new(x, y); // on the curve
+//! 	let q = BabyJubJubPointInSubgroup::new(x, y); // on the curve and in the subgroup
+//! 	let s = BabyJubJubScalarFieldElement::new(k); // below the subgroup order
+//! }
+//! ```
+//!
+//! This rule also applies to public inputs.
+//!
+//! You can also call the checks yourself on a `BabyJubJubPoint`. Assert `is_on_curve` first. Then
+//! assert `check_sub_group` if you need a point in the subgroup, because `check_sub_group` is only
+//! meaningful for a point on the curve. `BabyJubJubPointInSubgroup` and
+//! `BabyJubJubScalarFieldElement` have no check methods of their own.
+//!
+//! Prefer the constructors. `BabyJubJubPointInSubgroup::new` runs both point checks in the correct
+//! order, and you cannot forget one.
 
 use escalar_mul_fix::generator_mul_fix;
 use std::field::bn254;
@@ -31,13 +69,14 @@ global BABYJUBJUB_GENERATOR_Y: Field =
 global BABYJUBJUB_Fr: Field =
     2736030358979909402780800718157159386076813972158567259200215660948447373041;
 
-/// Represents a point on the BabyJubJub curve.
+/// A point on the BabyJubJub curve.
 ///
-/// It is always checked that the point lies on the curve when created using the `new` method.
-/// All methods rely on this and do not re-check it. They are unsound for off-curve points: the addition hint is then no longer unique.
-/// Also be careful when using this struct as inputs to `main`, as it is directly constructed from user input and thus must be explicitly validated before use.
+/// `new` checks that the point is on the curve. The methods rely on this check, and most methods do
+/// not repeat it. For an off-curve point the results carry no guarantees.
+/// Do not take this struct as an input to `main`. See the safety hazard section at the top of this file.
 ///
-/// While it ensures that points are on the BabyJubJub curve, it does not automatically ensure that points are in the prime-order subgroup. For operations that require subgroup membership, use the `BabyJubJubPointInSubgroup` wrapper which signals and enforces this constraint.
+/// The type does not guarantee that the point is in the prime-order subgroup. For operations that
+/// need subgroup membership, use `BabyJubJubPointInSubgroup`.
 pub struct BabyJubJubPoint {
     x: Field,
     y: Field,
@@ -81,7 +120,7 @@ impl BabyJubJubPoint {
     /// Checks if the point is on the BabyJubJub curve
     ///
     /// Curve equation: a*x^2 + y^2 = 1 + d*x^2*y^2
-    /// This is done automatically in the `new` constructor, but this method can be used to validate points that were passed as struct inputs.
+    /// The `new` constructor runs this check.
     pub fn is_on_curve(self) -> bool {
         let lhs = BABYJUBJUB_A * self.x * self.x + self.y * self.y;
         let rhs = 1 + BABYJUBJUB_D * self.x * self.x * self.y * self.y;
@@ -214,25 +253,11 @@ impl BabyJubJubPoint {
     /// Uses the reduced 8-Tate pairing check (see `tate.nr`).
     ///
     /// # Precondition
-    /// The point must be on the curve. This is not checked here, and the result is meaningless
-    /// otherwise: off-curve points with `y == 1` pass. A point is known to be on the curve if it was
-    /// built with `BabyJubJubPoint::new`, or if `is_on_curve` was asserted on it. A struct input
-    /// gives no such guarantee. `BabyJubJubPointInSubgroup::new` does both checks; `from_point` relies on its argument's type.
-    ///
-    /// # Safety hazard: structs as circuit inputs
-    /// Noir fills a struct taken as a `main` parameter (or returned from an unconstrained function)
-    /// directly from the witness, without running any constructor. A `BabyJubJubPoint` or
-    /// `BabyJubJubPointInSubgroup` input is therefore two arbitrary field elements, neither on-curve
-    /// nor in the subgroup. Take the coordinates as `Field` inputs and build the point in-circuit:
-    ///
-    /// ```
-    /// fn main(x: Field, y: Field) {
-    ///     let p = BabyJubJubPoint::new(x, y); // on curve
-    ///     let q = BabyJubJubPointInSubgroup::new(x, y); // on curve and in the subgroup
-    /// }
-    /// ```
-    ///
-    /// A public struct input is acceptable only if the verifier checks it outside the circuit.
+    /// The point must be on the curve. This method does not check that, and the result is
+    /// meaningless for an off-curve point. Off-curve points with `y == 1` pass. A point built with
+    /// `BabyJubJubPoint::new` is on the curve. A struct input gives no such guarantee. See the
+    /// safety hazard section at the top of this file. `BabyJubJubPointInSubgroup::new` checks both
+    /// properties. `from_point` relies on the type of its argument.
     pub fn check_sub_group(self) -> bool {
         self.check_sub_group_tate()
     }
@@ -243,9 +268,13 @@ impl BabyJubJubPoint {
     }
 }
 
-/// Represents a point on the BabyJubJub curve that is guaranteed to be in the prime-order subgroup.
-/// This wrapper ensures that any point of this type has been validated to lie in the correct subgroup, which is essential for cryptographic operations that rely on subgroup properties.
-/// The guarantee holds only for points built with `new`, `from_point` or the arithmetic below. A value taken directly as a `main` input, or returned from an unconstrained function, skips validation (see `BabyJubJubPoint::check_sub_group`). Scalar multiplication relies on the guarantee and is unsound without it: the prover can then choose the result.
+/// A point on the BabyJubJub curve that is in the prime-order subgroup.
+///
+/// The constructors `new` and `from_point` check subgroup membership, and the arithmetic below
+/// preserves it. Scalar multiplication relies on subgroup membership. Without it the prover can
+/// choose the result.
+/// Do not take this struct as an input to `main`, and do not return it from an unconstrained
+/// function. See the safety hazard section at the top of this file.
 pub struct BabyJubJubPointInSubgroup {
     point: BabyJubJubPoint,
 }
@@ -327,7 +356,7 @@ impl BabyJubJubPointInSubgroup {
 
     // Scalar multiplication of a point in the subgroup yields a point in the subgroup. Subgroup
     // points use the Montgomery ladder, about half the constraints of the Edwards one. The ladder
-    // does not re-check its input: it relies on the type's subgroup guarantee.
+    // does not check its input again. It relies on the subgroup guarantee of the type.
     pub fn scalar_mul(self, scalar: BabyJubJubScalarFieldElement) -> Self {
         self.scalar_mul_bits(scalar.to_le_bits())
     }

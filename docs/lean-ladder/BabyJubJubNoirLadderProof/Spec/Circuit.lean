@@ -5,8 +5,8 @@ import Mathlib.Algebra.Field.Basic
 
 A transcription, operation by operation, of `montgomery::mul_in_subgroup` and of the functions it
 calls, over an arbitrary field `F` (the Noir `Field`).  One thing is left out: the two
-preconditions on the input, on the curve and in the subgroup, which the constructors of
-`BabyJubJubPointInSubgroup` assert.  They are hypotheses of the
+preconditions on the input, on the curve and in the subgroup.  `BabyJubJubPoint::new` asserts the
+first, and the constructors of `BabyJubJubPointInSubgroup` assert the second.  They are hypotheses of the
 theorems, not constraints of the model (`EdOnCurve` is transcribed to state the first one).  For each Noir function there is a
 definition of the value it returns and a definition of the constraints it asserts.  Hints
 returned by unconstrained code are plain arguments, so nothing about how they are computed is
@@ -173,7 +173,7 @@ def Witness.acc (A : F) (t : MPoint F) (b₀ : Bool) (w : Witness F) : MPoint F 
 def Witness.scalar (b₀ : Bool) (w : Witness F) : ℕ :=
   bitsToNat (b₀ :: w.steps.map Step.bit)
 
-/-- Every constraint of `mul_in_subgroup` after the two checks on `base`, in program order:
+/-- Every constraint of `mul_in_subgroup`, in program order:
 the Montgomery mapping, the ladder slopes, the mapping back, and the Edwards subtraction of the
 offset `tE = (OFFSET_X, OFFSET_Y)`.  Here `t = (OFFSET_U, OFFSET_V)`. -/
 structure BaseConstraints (A : F) (t : MPoint F) (tE base : EPoint F) (b₀ : Bool)
@@ -185,8 +185,8 @@ structure BaseConstraints (A : F) (t : MPoint F) (tE base : EPoint F) (b₀ : Bo
   from_y : w.y * ((w.acc A t b₀).u + 1) = (w.acc A t b₀).u - 1
   sub : EdAddConstraints A ⟨w.x, w.y⟩ ⟨-tE.x, tE.y⟩ ⟨w.rx, w.ry⟩
 
-/-- The constraints of `mul_in_subgroup(p, bits)` with generator `g`, except the two checks on
-`base`: `BaseConstraints` for `base = baseOf g p`. -/
+/-- The constraints of `mul_in_subgroup(p, bits)` with generator `g`: `BaseConstraints` for
+`base = baseOf g p`. -/
 def MulConstraints (A : F) (t : MPoint F) (tE g p : EPoint F) (b₀ : Bool) (w : Witness F) :
     Prop :=
   BaseConstraints A t tE (baseOf g p) b₀ w

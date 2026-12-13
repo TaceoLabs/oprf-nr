@@ -154,9 +154,8 @@ theorem ne_zero_of_not_identity (hA : CurveFacts A) (hp : EdRep A p P)
 
 /-- **Soundness of `mul_in_subgroup`.**
 
-Let the Edwards input `p` correspond to the group element `P` (this is what the asserted
-on-curve check establishes) with `r • P = 0` for the odd `r` (this is what the asserted subgroup
-check establishes).  Then for every witness accepted by the constraints, whatever the prover
+Let the Edwards input `p` correspond to the group element `P` (the on-curve precondition) with
+`r • P = 0` for the odd `r` (the subgroup precondition).  Then for every witness accepted by the constraints, whatever the prover
 chose, the returned Edwards point corresponds to `k • P`, where `k` is the value of the scalar
 bits.  By `EdRep.point_unique` this determines the returned point. -/
 theorem mul_in_subgroup_sound (o : OffsetFacts A t tE) (hr : Odd r) (hp : EdRep A p P)
