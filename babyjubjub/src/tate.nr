@@ -77,7 +77,7 @@ impl BabyJubJubPoint {
     /// and is handled by the y == 1 shortcut) and at the torsion points T, [2]T, [4]T and [6]T, which
     /// must be rejected. The remaining torsion points [3]T, [5]T and [7]T have m != 0 and, like every
     /// other point outside the subgroup, are rejected through k != 0.
-    pub fn check_sub_group_tate(self) -> bool {
+    pub(crate) fn check_sub_group_tate(self) -> bool {
         let m = self.tate_miller_value();
         // Safety: k0..k2 are range-constrained to bits, and r is bound by r^8 == m * 5^k below.
         let (r, k0, k1, k2) = unsafe { tate_final_exp_hint(m) };
