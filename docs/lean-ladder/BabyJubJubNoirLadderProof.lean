@@ -25,9 +25,11 @@ hints of the ladder and of the final subtraction.
 Assumptions:
 
 * `Q` is prime (`[Fact (Nat.Prime Q)]`).
-* `mul_in_subgroup` first asserts `base.is_on_curve()` and `base.check_sub_group()`.  These two
-  checks are not part of the modeled constraints; they appear as the hypotheses
-  `Corresponds p P` and `R • P = 0`.  Their own hints (the Tate check) are outside `w`.
+* `mul_in_subgroup` requires its input to be on the curve and in the subgroup.  It does not
+  assert this: the constructors of `BabyJubJubPointInSubgroup` do (`is_on_curve`,
+  `check_sub_group`).  These two checks are not part of the modeled constraints; they appear as
+  the hypotheses `Corresponds p P` and `R • P = 0`.  Their own hints (the Tate check) are
+  outside `w`.
 * Uniqueness and completeness assume that the generator is in the subgroup (`hgen`), because
   the ladder runs on the generator when the input is the identity.
 -/

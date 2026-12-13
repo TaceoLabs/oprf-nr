@@ -4,8 +4,9 @@ import Mathlib.Algebra.Field.Basic
 # Specification, part 1: the circuit
 
 A transcription, operation by operation, of `montgomery::mul_in_subgroup` and of the functions it
-calls, over an arbitrary field `F` (the Noir `Field`).  One thing is left out: the two initial
-assertions `base.is_on_curve()` and `base.check_sub_group()`.  They are hypotheses of the
+calls, over an arbitrary field `F` (the Noir `Field`).  One thing is left out: the two
+preconditions on the input, on the curve and in the subgroup, which the constructors of
+`BabyJubJubPointInSubgroup` assert.  They are hypotheses of the
 theorems, not constraints of the model (`EdOnCurve` is transcribed to state the first one).  For each Noir function there is a
 definition of the value it returns and a definition of the constraints it asserts.  Hints
 returned by unconstrained code are plain arguments, so nothing about how they are computed is
